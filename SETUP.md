@@ -117,7 +117,7 @@ Your copy only differs from the original in `learnings.config.json`, `wrangler.j
 improvements, add the original as a remote and merge it, keeping your versions of those files:
 
 ```sh
-git remote add upstream <url of the original>
+git remote add upstream https://github.com/Muzishell/daily-learning-template.git
 git fetch upstream
 git merge upstream/main
 git checkout HEAD -- learnings.config.json wrangler.jsonc   # if they conflict, keep yours
