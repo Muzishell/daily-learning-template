@@ -79,7 +79,9 @@ Prefer not to use Actions? Any scheduled Claude Code session can do the same job
 
 1. **Deploy:** Cloudflare dashboard → **Workers & Pages → Create → Import a repository**, pick your copy. Leave the
    build command empty; the deploy command is `npx wrangler deploy`. From now on, each push to `main`, including the
-   daily quiz, redeploys the site.
+   daily quiz, redeploys the site. Then, under the Worker's **Settings → Build → Branch control**, untick
+   **non-production branch builds**: they run `wrangler preview`, which fails without a `previews` block, and a
+   preview would be a copy of the site outside Access anyway.
 2. **Domain:** the Worker → **Settings → Domains & Routes → Add → Custom domain**, for example `learn.example.com`.
    `workers.dev` and preview URLs stay off in `wrangler.jsonc`, so the custom domain is the only way in.
 3. **Make it private:** **Zero Trust → Access → Applications → Add an application → Self-hosted**. Application domain:
