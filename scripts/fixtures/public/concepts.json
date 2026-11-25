@@ -1,0 +1,9 @@
+{
+  "concepts": [
+    { "slug": "fixture-concept", "title": "Fixture concept", "summary": "A lesson used by the Worker tests.",
+      "keyPoints": ["one point", "another point"],
+      "sections": [{ "heading": "Idea", "body": "Some body text." }],
+      "checks": [{ "prompt": "Explain the idea.", "modelAnswer": "The idea is one point and another point." }] }
+  ],
+  "paths": []
+}

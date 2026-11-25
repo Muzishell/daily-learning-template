@@ -1,0 +1,17 @@
+{
+  "name": "daily-learnings",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "node scripts/validate.mjs && node scripts/check-challenges.mjs && node scripts/test-worker.mjs && node scripts/test-store.mjs && node scripts/test-config.mjs",
+    "setup": "node scripts/setup.mjs",
+    "dev": "wrangler dev",
+    "deploy": "npm run check && wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.12.0"
+  }
+}

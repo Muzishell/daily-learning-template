@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Daily learnings</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧠</text></svg>">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <h1>Daily learnings</h1>
+    <p class="sub">Know your own projects, one quiz a day.</p>
+  </div>
+  <div class="hud" aria-label="Your progress">
+    <div id="streak" class="hud-item"></div>
+    <div id="goal" class="hud-item"></div>
+    <div id="level" class="hud-item level"></div>
+  </div>
+</header>
+
+<nav class="nav" aria-label="Views">
+  <button type="button" data-view="today">Today</button>
+  <button type="button" data-view="browse">Browse</button>
+  <button type="button" data-view="learn">Concepts</button>
+  <button type="button" data-view="stats">Stats</button>
+</nav>
+
+<main id="main"></main>
+
+<footer class="foot">
+  <span id="sync" data-state="local">Progress saved in this browser</span>
+  <button type="button" class="link" onclick="document.getElementById('shortcuts').toggleAttribute('open')">Keyboard shortcuts (?)</button>
+</footer>
+
+<aside id="shortcuts" class="shortcuts" aria-label="Keyboard shortcuts">
+  <h2>Keyboard shortcuts</h2>
+  <dl>
+    <dt><kbd>1</kbd>–<kbd>9</kbd></dt><dd>Pick a choice, or grade yourself (1 got it, 2 partly, 3 missed)</dd>
+    <dt><kbd>s</kbd> <kbd>u</kbd> <kbd>g</kbd></dt><dd>Sure, unsure, guessing (before answering)</dd>
+    <dt><kbd>n</kbd></dt><dd>Next unanswered question</dd>
+    <dt><kbd>j</kbd> / <kbd>k</kbd></dt><dd>Next / previous question</dd>
+    <dt><kbd>Ctrl</kbd>+<kbd>Enter</kbd></dt><dd>Reveal an open answer, or run the tests in the editor</dd>
+    <dt><kbd>?</kbd></dt><dd>Show or hide this panel</dd>
+  </dl>
+</aside>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+{
+  "date": "2000-01-01",
+  "questions": [
+    { "id": "2000-01-01-t1", "mode": "topic", "project": "fixture", "title": "Choice question", "prompt": "Pick one.",
+      "parts": [{ "prompt": "Which?", "choices": ["a", "b"], "answer": 0, "explanation": "Because a." }] },
+    { "id": "2000-01-01-a1", "mode": "architecture", "project": "fixture", "title": "Open question", "prompt": "Diagnose then fix.",
+      "diagram": "client -> worker -> kv",
+      "parts": [
+        { "prompt": "What breaks?", "choices": ["reads", "writes"], "answer": 0, "explanation": "Stale reads." },
+        { "label": "Fix", "prompt": "How do you fix it?", "modelAnswer": "Move the counter into a Durable Object so one instance serialises every write.", "rubric": ["names a Durable Object", "explains serialised writes"] }
+      ] }
+  ]
+}

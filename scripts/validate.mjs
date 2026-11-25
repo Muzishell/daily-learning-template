@@ -1,0 +1,108 @@
+// Checks every quiz file listed in public/quizzes/index.json. Run: node scripts/validate.mjs
+// Used before each commit, and by the daily generator so a malformed quiz never ships.
+import { readFileSync } from "node:fs";
+
+const dir = new URL("../public/quizzes/", import.meta.url);
+const read = (f) => JSON.parse(readFileSync(new URL(f, dir), "utf8"));
+const errors = [];
+const fail = (where, msg) => errors.push(`${where}: ${msg}`);
+const MODES = new Set(["topic", "code", "architecture", "build"]);
+const REQUIRED_MODES = ["topic", "code", "architecture"];
+const TYPES = new Set(["choice", "open", "spot", "order", "fill", "challenge"]);
+const ids = new Set();
+
+// Concept lessons: public/concepts.json
+const conceptSlugs = new Set();
+const lib = JSON.parse(readFileSync(new URL("../concepts.json", dir), "utf8"));
+for (const c of lib.concepts ?? []) {
+  const at = `concepts.json#${c.slug}`;
+  if (c.keyPoints && (!Array.isArray(c.keyPoints) || c.keyPoints.some((k) => typeof k !== "string" || !k.trim()))) fail(at, "keyPoints must be a list of non-empty strings");
+  if (!/^[a-z0-9-]+$/.test(c.slug || "")) fail(at, "slug must be kebab-case");
+  if (conceptSlugs.has(c.slug)) fail(at, "duplicate slug");
+  conceptSlugs.add(c.slug);
+  for (const k of ["title", "summary"]) if (!c[k]) fail(at, `missing ${k}`);
+  if (!Array.isArray(c.sections) || !c.sections.length) fail(at, "sections must be a non-empty array");
+  for (const sec of c.sections ?? []) if (!sec.heading || (!sec.body && !sec.code)) fail(at, "each section needs a heading and a body or code");
+  if (c.checks) checkParts(`${at} checks`, c.checks);
+}
+for (const c of lib.concepts ?? []) for (const r of c.related ?? []) if (!conceptSlugs.has(r)) fail(`concepts.json#${c.slug}`, `related concept ${r} does not exist`);
+
+for (const path of lib.paths ?? []) {
+  const at = `concepts.json path ${path.slug}`;
+  if (!path.slug || !path.title || !path.summary) fail(at, "paths need slug, title and summary");
+  if (!Array.isArray(path.steps) || path.steps.length < 2) fail(at, "paths need at least 2 steps");
+  for (const st of path.steps ?? []) {
+    if (!conceptSlugs.has(st)) fail(at, `unknown step ${st}`);
+    else if (!lib.concepts.find((c) => c.slug === st)?.checks?.length) fail(at, `step ${st} has no checks, so it could never be completed`);
+  }
+}
+
+const index = read("index.json");
+if (!Array.isArray(index.days)) fail("index.json", "days must be an array (empty on a fresh copy)");
+for (const day of index.days ?? []) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day.date)) fail("index.json", `bad date ${day.date}`);
+  let quiz;
+  try { quiz = read(day.file); } catch (e) { fail(day.file, `cannot read: ${e.message}`); continue; }
+  if (quiz.date !== day.date) fail(day.file, `date ${quiz.date} does not match index ${day.date}`);
+  const modes = new Set();
+  for (const [qi, q] of (quiz.questions ?? []).entries()) {
+    const at = `${day.file}#${q.id ?? qi}`;
+    if (!q.id) fail(at, "missing id");
+    else if (ids.has(q.id)) fail(at, "duplicate id");
+    else ids.add(q.id);
+    for (const c of q.concepts ?? []) if (!conceptSlugs.has(c)) fail(at, `unknown concept ${c}`);
+    for (const [pi, p] of (q.parts ?? []).entries()) if (p.hint != null && typeof p.hint !== "string") fail(`${at} part ${pi}`, "hint must be a string");
+    if (!MODES.has(q.mode)) fail(at, `mode must be one of ${[...MODES]}`);
+    modes.add(q.mode);
+    for (const k of ["project", "title", "prompt"]) if (typeof q[k] !== "string" || !q[k]) fail(at, `missing ${k}`);
+    if (q.mode === "code" && !q.code?.source && !q.parts?.some((p) => p.code?.source)) fail(at, "code questions need code (on the question or on a part)");
+    if (q.mode === "architecture" && !q.diagram && !q.code) fail(at, "architecture questions need a diagram or code");
+    if (q.mode === "architecture" && (q.parts?.length ?? 0) < 2) fail(at, "architecture questions need a diagnose part and a fix part");
+    if (!Array.isArray(q.parts) || !q.parts.length) { fail(at, "parts must be a non-empty array"); continue; }
+    if (q.mode === "build" && !q.parts.some((p) => p.type === "challenge")) fail(at, "build questions need a challenge part");
+    checkParts(at, q.parts);
+    for (const [vi, v] of (q.variants ?? []).entries()) {
+      if (!Array.isArray(v.parts) || !v.parts.length) fail(`${at} variant ${vi}`, "variants need parts");
+      else checkParts(`${at} variant ${vi}`, v.parts);
+    }
+  }
+  for (const m of REQUIRED_MODES) if (!modes.has(m)) fail(day.file, `no ${m} question`);
+}
+
+function checkParts(at, parts) {
+  for (const [pi, p] of parts.entries()) {
+    const pat = `${at} part ${pi}`;
+    const type = p.type || (p.choices ? "choice" : "open");
+    if (!TYPES.has(type)) { fail(pat, `unknown type ${type}`); continue; }
+    const needs = (keys) => { for (const k of keys) if (p[k] == null || p[k] === "") fail(pat, `${type} parts need ${k}`); };
+    if (type === "choice") {
+      needs(["choices", "explanation"]);
+      if (!Array.isArray(p.choices) || p.choices.length < 2) fail(pat, "need at least 2 choices");
+      else if (!Number.isInteger(p.answer) || p.answer < 0 || p.answer >= p.choices.length) fail(pat, "answer must index a choice");
+      else {
+        // The right answer must not stand out by length: "pick the longest" would beat the question.
+        const len = p.choices.map((c) => String(c).length);
+        const longestWrong = Math.max(...len.filter((_, i) => i !== p.answer));
+        if (len[p.answer] > 1.25 * longestWrong) fail(pat, `the right choice is ${len[p.answer]} chars, the longest wrong one ${longestWrong}: trim it (move the reasoning to the explanation) or write fuller distractors`);
+      }
+    } else if (type === "open") needs(["modelAnswer"]);
+    else if (type === "spot") {
+      needs(["code", "lines", "explanation"]);
+      if (p.code?.source) {
+        const start = p.code.startLine ?? 1, end = start + p.code.source.replace(/\n$/, "").split("\n").length - 1;
+        for (const n of p.lines ?? []) if (n < start || n > end) fail(pat, `line ${n} is outside the snippet (${start}-${end})`);
+      }
+    } else if (type === "order") {
+      needs(["items", "explanation"]);
+      if (!Array.isArray(p.items) || p.items.length < 3) fail(pat, "order parts need at least 3 items");
+    } else if (type === "fill") {
+      needs(["code", "blanks", "explanation"]);
+      const markers = [...(p.code?.source ?? "").matchAll(/\{\{(\d+)\}\}/g)].map((m) => Number(m[1]));
+      if (markers.length !== (p.blanks ?? []).length) fail(pat, `${markers.length} {{n}} markers but ${(p.blanks ?? []).length} blanks`);
+      for (const [bi, b] of (p.blanks ?? []).entries()) if (!Array.isArray(b) || !b.length) fail(pat, `blank ${bi} needs accepted answers`);
+    } else if (type === "challenge") needs(["starter", "tests", "solution", "explanation"]);
+  }
+}
+
+if (errors.length) { console.error(errors.join("\n")); process.exit(1); }
+console.log(`OK: ${index.days.length} day(s), ${ids.size} question(s), ${conceptSlugs.size} concept(s).`);

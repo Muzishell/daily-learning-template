@@ -1,0 +1,81 @@
+# Writes today's quiz with Claude Code and pushes it to main (see SETUP.md, "Daily quiz").
+# Off until you set the repository variable DAILY_QUIZ to "on" (Settings → Secrets and variables → Actions →
+# Variables), so a copy that writes its quizzes some other way never runs it. "Run workflow" works either way.
+#
+# Secrets (Settings → Secrets and variables → Actions → Secrets):
+#   ANTHROPIC_API_KEY  required: Claude writes the quiz
+#   REPOS_TOKEN        a fine-grained GitHub token with "Contents: read-only" on the repos to quiz you on.
+#                      Optional if they are all public.
+name: Daily quiz
+
+on:
+  schedule:
+    - cron: "30 4 * * *" # 04:30 UTC every day. GitHub cron is always UTC: pick an hour before your morning.
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-quiz
+  cancel-in-progress: false
+
+jobs:
+  quiz:
+    if: vars.DAILY_QUIZ == 'on' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Is today's quiz already there?
+        id: today
+        run: node scripts/daily.mjs status >> "$GITHUB_OUTPUT"
+
+      - name: Fetch the repos to quiz on
+        if: steps.today.outputs.exists == 'false'
+        env:
+          REPOS_TOKEN: ${{ secrets.REPOS_TOKEN }}
+        run: node scripts/daily.mjs fetch
+
+      - name: Write the quiz with Claude Code
+        if: steps.today.outputs.exists == 'false'
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          test -n "$ANTHROPIC_API_KEY" || { echo "::error::Add the ANTHROPIC_API_KEY secret (see SETUP.md)"; exit 1; }
+          npm install --global @anthropic-ai/claude-code
+          model=$(node -p 'require("./learnings.config.json").quizModel || "claude-opus-5-5"')
+          budget=$(node -p 'require("./learnings.config.json").quizBudgetUsd || 3')
+          node scripts/daily.mjs prompt > "$RUNNER_TEMP/prompt.md"
+          # No network tools, and shell access limited to reading the clones and running the checks.
+          claude -p "$(cat "$RUNNER_TEMP/prompt.md")" \
+            --model "$model" \
+            --max-budget-usd "$budget" \
+            --allowedTools "Read" "Write" "Edit" "Glob" "Grep" "TodoWrite" \
+              "Bash(npm run check)" "Bash(node scripts/validate.mjs)" "Bash(node scripts/check-challenges.mjs)" \
+              "Bash(git -C sources/:*)" "Bash(ls:*)" "Bash(wc:*)" "Bash(date:*)" \
+            --disallowedTools "WebFetch" "WebSearch"
+
+      - name: Check and publish
+        if: steps.today.outputs.exists == 'false'
+        run: |
+          rm -rf sources
+          npm run check
+          node scripts/daily.mjs guard > "$RUNNER_TEMP/guard.txt"
+          title=$(sed -n 's/^title=//p' "$RUNNER_TEMP/guard.txt")
+          date="${{ steps.today.outputs.date }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/quizzes public/concepts.json
+          git commit -m "quiz: $date $title"
+          git push origin HEAD:main
