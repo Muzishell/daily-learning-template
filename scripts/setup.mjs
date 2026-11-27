@@ -4,16 +4,19 @@
 //   npm run setup                       asks the questions
 //   npm run setup -- --learner Sam --timezone America/New_York --repo sam/api --repo sam/web --yes
 //
-// Flags: --learner, --timezone, --repo (repeat it), --language, --worker-name, --keep-content, --yes.
+// Flags: --learner, --timezone, --repo (repeat it), --language, --level, --goal (repeat it), --focus (repeat it),
+// --worker-name, --keep-content, --yes. The rest of learnings.config.json (topics to avoid, the daily mix, per-repo
+// paths) is edited by hand, see SETUP.md.
 import { readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
-import { CONFIG_URL, REPO_RE, configErrors } from "./config.mjs";
+import { CONFIG_URL, DEFAULT_DAILY, LEVELS, REPO_RE, configErrors } from "./config.mjs";
 
 const { values: flags } = parseArgs({
   options: {
     learner: { type: "string" }, timezone: { type: "string" }, repo: { type: "string", multiple: true },
-    language: { type: "string" }, "worker-name": { type: "string" }, "keep-content": { type: "boolean" }, yes: { type: "boolean" },
+    language: { type: "string" }, level: { type: "string" }, goal: { type: "string", multiple: true }, focus: { type: "string", multiple: true },
+    "worker-name": { type: "string" }, "keep-content": { type: "boolean" }, yes: { type: "boolean" },
   },
 });
 const root = new URL("../", import.meta.url);
@@ -37,9 +40,23 @@ if (!repos.length && rl) {
     repos.push(r);
   }
 }
+const level = flags.level ?? await ask(`Your level (${LEVELS.join(", ")})`, "intermediate");
+const listOf = async (flag, intro, label) => {
+  if (flags[flag]) return flags[flag];
+  if (!rl) return [];
+  console.log(intro);
+  const out = [];
+  for (let a; (a = await ask(`  ${label} ${out.length + 1}`)); ) out.push(a);
+  return out;
+};
+const goals = await listOf("goal", "What do you want to get better at? One goal per line, empty line to finish (optional).", "goal");
+const focus = await listOf("focus", "Topics to come back to often, even ones your repos don't use (for example SQL indexes). Empty line to finish (optional).", "topic");
 const workerName = flags["worker-name"] ?? await ask("Name of the Cloudflare Worker", "daily-learnings");
 
-const config = { learner, timezone, language, repos: repos.map((repo) => ({ repo, about: "" })), notes: "", quizModel: "claude-opus-5-5", quizBudgetUsd: 3 };
+const config = {
+  learner, timezone, language, level, goals, topics: { focus, avoid: [] }, daily: DEFAULT_DAILY,
+  repos: repos.map((repo) => ({ repo, about: "" })), notes: "", quizModel: "claude-opus-5-5", quizBudgetUsd: 3,
+};
 const errors = configErrors(config);
 if (!/^[a-z0-9-]{1,63}$/.test(workerName)) errors.push("worker name: lowercase letters, digits and dashes");
 if (errors.length) { console.error(`Nothing written:\n- ${errors.join("\n- ")}`); process.exit(1); }

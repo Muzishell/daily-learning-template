@@ -48,7 +48,14 @@ const commands = {
 
   prompt() {
     const quizzes = JSON.parse(readFileSync(new URL("public/quizzes/index.json", root), "utf8")).days;
-    const repos = config.repos.map((r) => `- ${r.repo}: cloned read-only at sources/${r.repo}${r.about ? `. ${r.about}` : ""}`).join("\n");
+    const repos = config.repos.map((r) => [
+      `- ${r.repo}: cloned read-only at sources/${r.repo}${r.about ? `. ${r.about}` : ""}`,
+      r.level ? `  Level for this repo: ${r.level}.` : "",
+      r.paths?.length ? `  Focus on: ${r.paths.join(", ")}.` : "",
+      r.ignore?.length ? `  Never quiz on: ${r.ignore.join(", ")}.` : "",
+    ].filter(Boolean).join("\n")).join("\n");
+    const { modes, buildPerWeek } = config.daily;
+    const list = (xs) => xs.map((x) => `- ${x}`).join("\n");
     console.log(`Write today's quiz for ${config.learner}'s quiz site, in this repository.
 
 Today is ${date} (${config.timezone}). Write public/quizzes/${date}.json and add it to public/quizzes/index.json.
@@ -57,6 +64,9 @@ ${quizzes.length ? `There are ${quizzes.length} earlier quiz files: read them fi
 Follow the "Writing the daily quiz" section of CLAUDE.md and the content format in README.md exactly.
 Write the quiz content in ${config.language}.
 
+Today's questions, one per entry (from "daily" in learnings.config.json): ${modes.join(", ")}.
+${buildPerWeek ? `On about ${buildPerWeek} day${buildPerWeek > 1 ? "s" : ""} a week, add one more question in the build mode (look at the dates of earlier build questions to keep that pace).` : "No extra build question."}
+${config.level ? `Level: ${config.level}. Pitch the questions at that level, unless a repo below says otherwise.\n` : ""}${config.goals.length ? `\n${config.learner}'s learning goals (pick topics that move them forward):\n${list(config.goals)}\n` : ""}${config.topics.focus.length ? `\nTopics to come back to often, even when no repo uses them (a topic question can be about one of them):\n${list(config.topics.focus)}\n` : ""}${config.topics.avoid.length ? `\nTopics to avoid:\n${list(config.topics.avoid)}\n` : ""}
 The source repositories, each a shallow clone of its default branch (git log works on recent history):
 ${repos}
 ${config.notes ? `\nNotes from ${config.learner}: ${config.notes}\n` : ""}

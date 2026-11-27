@@ -25,13 +25,30 @@ About 30 minutes in total. Every step can be undone.
    npm run setup
    ```
 
-   It asks your name, time zone, quiz language, the repositories to quiz you on (`owner/name`) and a name for the
-   Worker. It writes `learnings.config.json`, removes the previous owner's quizzes and lessons, and resets
+   It asks your name, time zone, quiz language, the repositories to quiz you on (`owner/name`), your level, your
+   learning goals, topics to come back to, and a name for the Worker. It writes `learnings.config.json`, removes the previous owner's quizzes and lessons, and resets
    `wrangler.jsonc` to blank values. Without a terminal prompt:
    `npm run setup -- --learner Sam --timezone America/New_York --repo sam/api --repo sam/web --yes`.
 3. Open `learnings.config.json` and give each repo a one-line `about` (what it is, its stack). Claude uses it to pick
-   good topics. `notes` is free text for anything else ("skip the legacy/ folder", "I'm new to Rust").
+   good topics. The fields below steer what you get quizzed on; `notes` is free text for anything else.
 4. `npm run check`, then commit and push to `main`.
+
+Your site starts **empty** and grows by one quiz a day: with the default `daily.modes`, that is 3 new questions each
+morning, plus a coding challenge about twice a week, and each lesson Claude writes adds 2 or 3 "Check yourself"
+questions. So after two days, about 6 to 10 questions is expected. Missed questions come back as reviews (at most 6 a
+day). Want more each day? Add entries to `daily.modes`, for example `["topic", "code", "code", "architecture"]`.
+
+Example of the optional fields:
+
+```json
+"level": "intermediate",
+"goals": ["understand how my API handles auth", "get comfortable with SQL"],
+"topics": { "focus": ["SQL indexes", "HTTP caching"], "avoid": ["CSS"] },
+"daily": { "modes": ["topic", "code", "architecture"], "buildPerWeek": 1 },
+"repos": [{ "repo": "sam/api", "about": "Express API on Postgres", "paths": ["src/"], "ignore": ["migrations/"] }]
+```
+
+Changes to these fields apply from the next daily quiz. `npm run check` tells you if a value is wrong.
 
 | Field in `learnings.config.json` | Meaning |
 |---|---|
@@ -39,6 +56,15 @@ About 30 minutes in total. Every step can be undone.
 | `timezone` | IANA zone, for example `Europe/Paris`. Decides which day "today" is |
 | `language` | Language of the quizzes (`English` by default) |
 | `repos` | `[{ "repo": "owner/name", "about": "…" }]`: what you get quizzed on |
+| `repos[].paths` | Optional. Folders or files to focus on in that repo, for example `["src/api"]` |
+| `repos[].ignore` | Optional. Folders or files never to quiz on, for example `["legacy/", "src/generated/"]` |
+| `repos[].level` | Optional. Your level on that repo, when it differs from `level` |
+| `level` | `beginner`, `intermediate` or `advanced`. How hard the questions are |
+| `goals` | What you want to get better at, one sentence each: `["understand Durable Objects", "prepare for system design interviews"]` |
+| `topics.focus` | Topics to come back to often, even ones your repos don't use (`"SQL indexes"`, `"HTTP caching"`) |
+| `topics.avoid` | Topics you don't want questions on |
+| `daily.modes` | One question per entry, so this sets both how many and which kinds: `topic`, `code`, `architecture`, `build`. Default `["topic", "code", "architecture"]` |
+| `daily.buildPerWeek` | On how many days a week an extra coding challenge is added (0 to 7, default 2) |
 | `notes` | Extra guidance for Claude |
 | `quizModel` | Model that writes the quiz (`claude-opus-5-5` by default) |
 | `quizBudgetUsd` | Spending cap for one day's quiz, in dollars (3 by default) |

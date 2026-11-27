@@ -1,13 +1,16 @@
 // Checks every quiz file listed in public/quizzes/index.json. Run: node scripts/validate.mjs
 // Used before each commit, and by the daily generator so a malformed quiz never ships.
 import { readFileSync } from "node:fs";
+import { readConfig } from "./config.mjs";
 
 const dir = new URL("../public/quizzes/", import.meta.url);
 const read = (f) => JSON.parse(readFileSync(new URL(f, dir), "utf8"));
 const errors = [];
 const fail = (where, msg) => errors.push(`${where}: ${msg}`);
 const MODES = new Set(["topic", "code", "architecture", "build"]);
-const REQUIRED_MODES = ["topic", "code", "architecture"];
+// The newest day must hold the mix of learnings.config.json ("daily.modes"). Older days were written under
+// whatever the config said then, so they are not held to today's mix.
+const { daily } = readConfig();
 const TYPES = new Set(["choice", "open", "spot", "order", "fill", "challenge"]);
 const ids = new Set();
 
@@ -39,12 +42,13 @@ for (const path of lib.paths ?? []) {
 
 const index = read("index.json");
 if (!Array.isArray(index.days)) fail("index.json", "days must be an array (empty on a fresh copy)");
+const newest = [...(index.days ?? [])].map((d) => d.date).sort().at(-1);
 for (const day of index.days ?? []) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day.date)) fail("index.json", `bad date ${day.date}`);
   let quiz;
   try { quiz = read(day.file); } catch (e) { fail(day.file, `cannot read: ${e.message}`); continue; }
   if (quiz.date !== day.date) fail(day.file, `date ${quiz.date} does not match index ${day.date}`);
-  const modes = new Set();
+  const modes = [];
   for (const [qi, q] of (quiz.questions ?? []).entries()) {
     const at = `${day.file}#${q.id ?? qi}`;
     if (!q.id) fail(at, "missing id");
@@ -53,7 +57,7 @@ for (const day of index.days ?? []) {
     for (const c of q.concepts ?? []) if (!conceptSlugs.has(c)) fail(at, `unknown concept ${c}`);
     for (const [pi, p] of (q.parts ?? []).entries()) if (p.hint != null && typeof p.hint !== "string") fail(`${at} part ${pi}`, "hint must be a string");
     if (!MODES.has(q.mode)) fail(at, `mode must be one of ${[...MODES]}`);
-    modes.add(q.mode);
+    modes.push(q.mode);
     for (const k of ["project", "title", "prompt"]) if (typeof q[k] !== "string" || !q[k]) fail(at, `missing ${k}`);
     if (q.mode === "code" && !q.code?.source && !q.parts?.some((p) => p.code?.source)) fail(at, "code questions need code (on the question or on a part)");
     if (q.mode === "architecture" && !q.diagram && !q.code) fail(at, "architecture questions need a diagram or code");
@@ -66,7 +70,12 @@ for (const day of index.days ?? []) {
       else checkParts(`${at} variant ${vi}`, v.parts);
     }
   }
-  for (const m of REQUIRED_MODES) if (!modes.has(m)) fail(day.file, `no ${m} question`);
+  if (day.date === newest) {
+    for (const m of new Set(daily.modes)) {
+      const want = daily.modes.filter((x) => x === m).length, got = modes.filter((x) => x === m).length;
+      if (got < want) fail(day.file, `${want} ${m} question${want > 1 ? "s" : ""} expected (daily.modes in learnings.config.json), found ${got}`);
+    }
+  }
 }
 
 function checkParts(at, parts) {

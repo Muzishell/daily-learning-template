@@ -2,6 +2,20 @@
   "learner": "Your name",
   "timezone": "UTC",
   "language": "English",
+  "level": "intermediate",
+  "goals": [],
+  "topics": {
+    "focus": [],
+    "avoid": []
+  },
+  "daily": {
+    "modes": [
+      "topic",
+      "code",
+      "architecture"
+    ],
+    "buildPerWeek": 2
+  },
   "repos": [
     {
       "repo": "your-github-name/your-repo",

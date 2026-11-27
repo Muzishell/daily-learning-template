@@ -13,6 +13,9 @@ const view = { name: "today", day: null, mode: "all", concept: null };
 const checkId = (slug) => `concept-${slug}`;
 const explainId = (slug) => `explain-${slug}`;
 const REVIEWS_PER_DAY = 6;
+// Daily goal: as many questions as the newest quiz has outside the occasional build one, so it follows
+// "daily.modes" in learnings.config.json (3 by default). store.DAILY_GOAL until a quiz exists.
+let dailyGoal = store.DAILY_GOAL;
 
 async function boot() {
   store.load();
@@ -20,6 +23,7 @@ async function boot() {
   days = [...index.days].sort((a, b) => b.date.localeCompare(a.date));
   await Promise.all(days.map(async (d) => { quizzes[d.date] = await fetch(`quizzes/${d.file}`, { cache: "no-cache" }).then((r) => r.json()); }));
   all = days.flatMap((d) => quizzes[d.date].questions.map((q) => ({ ...q, date: d.date })));
+  if (days.length) dailyGoal = Math.max(1, all.filter((q) => q.date === days[0].date && q.mode !== "build").length);
   // Concept lessons. Their "check yourself" questions join the pool, so a missed check comes back as a review.
   const lib = await fetch("concepts.json", { cache: "no-cache" }).then((r) => r.json()).catch(() => ({ concepts: [] }));
   paths = lib.paths || [];
@@ -61,7 +65,7 @@ async function boot() {
 // ---------- header ----------
 function header() {
   const xp = store.totalXp(), { lvl, into, need } = store.level(xp);
-  const done = store.doneToday(), goal = store.DAILY_GOAL;
+  const done = store.doneToday(), goal = dailyGoal;
   const pct = Math.min(1, done / goal);
   $("#streak").replaceChildren(el("span", { class: `flame${store.streak() ? "" : " cold"}`, "aria-hidden": "true" }, "🔥"), el("b", {}, String(store.streak())), el("span", { class: "muted" }, " day streak"));
   $("#level").replaceChildren(

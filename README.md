@@ -80,7 +80,8 @@ Before answering, you can say how sure you are (**Sure / Unsure / Guessing**, or
 ### XP, levels and streak
 
 10 XP for a good answer, 5 for partly, 2 for trying, and +10 for a passing code challenge. The daily goal is
-3 questions. The streak counts consecutive days with at least one finished question, and it stays alive until
+the number of questions in a day's quiz, not counting the occasional coding challenge (3 by default, see
+`daily.modes` in SETUP.md). The streak counts consecutive days with at least one finished question, and it stays alive until
 midnight even if today isn't played yet.
 
 ## Content format

@@ -8,9 +8,10 @@ a copy is set up and how the daily GitHub Action writes quizzes.
 ## Writing the daily quiz
 
 1. Today's file is `public/quizzes/<YYYY-MM-DD>.json` (the date in the config's `timezone`). Add it to `public/quizzes/index.json`.
-2. Three questions, one per mode: `topic`, `code`, `architecture` (architecture = a diagnose part, then a fix part).
-   Make them fun and varied: at least one interactive part per day (`spot`, `order` or `fill`, see README), and
-   about twice a week a fourth question in the `build` mode (a `challenge` with tests, plain JavaScript, no network).
+2. One question per entry of the config's `daily.modes` (by default three: `topic`, `code`, `architecture`;
+   architecture = a diagnose part, then a fix part). Make them fun and varied: at least one interactive part per day
+   (`spot`, `order` or `fill`, see README), and on about `daily.buildPerWeek` days a week (2 by default) one more
+   question in the `build` mode (a `challenge` with tests, plain JavaScript, no network).
    Give each question one `variant` (same concept, different angle) so reviews don't repeat it word for word.
    Never put a hint in a prompt: put it in the part's `hint` field (hidden behind a button, and using it caps the
    grade at "partly").
@@ -24,12 +25,14 @@ a copy is set up and how the daily GitHub Action writes quizzes.
    good explanation covers, 2-3 `checks`). Keep lessons accurate: hedge anything you could not verify. When a new lesson fits a learning path, add it to that
    path's `steps`, or start a new path once there are 3 related lessons.
 3. Sources: the repos listed in `learnings.config.json` (`repos`, with an `about` line each), and its `notes`.
-   Write in the config's `language`. Prefer what changed recently (`git log --since`), then important topics not covered yet.
+   Respect what the config says the learner wants: `level` (a repo's own `level` wins for that repo), `goals`,
+   `topics.focus` (come back to these often; a topic question may be about one even if no repo uses it),
+   `topics.avoid`, and per repo `paths` (prefer these) and `ignore` (never quiz on these). Write in the config's `language`. Prefer what changed recently (`git log --since`), then important topics not covered yet.
    Read the earlier quiz files first: never repeat a question; every few days re-ask, from a new angle,
    a topic from an earlier quiz.
 4. Quote real code with its exact file path and line numbers, read at the current `main`. Name the commit in `sources`.
 5. Every answer must be checkable against the code. If unsure, say so in the explanation rather than guessing.
-6. Content in the config's `language` (English by default). Ids: `<date>-t1`, `<date>-c1`, `<date>-a1`.
+6. Content in the config's `language` (English by default). Ids: `<date>-t1`, `<date>-c1`, `<date>-a1`, `<date>-b1` (then `-t2`… when a mode repeats).
 7. `npm run check` must pass before committing (it also runs each challenge's solution against its tests). Commit message: `quiz: <date> <short title>`.
 8. Push the quiz commit straight to `main` (the GitHub Action in SETUP.md does the commit
    itself). Workers Builds deploys `main`.
