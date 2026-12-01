@@ -2,3 +2,6 @@ node_modules/
 .wrangler/
 .dev.vars
 sources/
+# Your own copies, made by `npm run setup` from the .dist files (see SETUP.md)
+learnings.config.json
+wrangler.jsonc

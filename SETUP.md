@@ -26,9 +26,16 @@ About 30 minutes in total. Every step can be undone.
    ```
 
    It asks your name, time zone, quiz language, the repositories to quiz you on (`owner/name`), your level, your
-   learning goals, topics to come back to, and a name for the Worker. It writes `learnings.config.json`, removes the previous owner's quizzes and lessons, and resets
-   `wrangler.jsonc` to blank values. Without a terminal prompt:
+   learning goals, topics to come back to, a book you are reading (optional, see "Books" below), and a name for the
+   Worker. It writes `learnings.config.json` and
+   `wrangler.jsonc` from the blank models `learnings.config.dist.json` and `wrangler.dist.jsonc`, and removes the
+   previous owner's quizzes and lessons. Without a terminal prompt:
    `npm run setup -- --learner Sam --timezone America/New_York --repo sam/api --repo sam/web --yes`.
+
+   The template lists `learnings.config.json` and `wrangler.jsonc` in `.gitignore`, so nobody's own values end up
+   in it. Your copy needs them in git (the daily Action reads the config, Workers Builds deploys with
+   `wrangler.jsonc`), so setup adds them with `git add -f`; once tracked, git keeps tracking them. In a clone you
+   only use to send pull requests to the template, answer "no" (or pass `--no-track`) and they stay out of git.
 3. Open `learnings.config.json` and give each repo a one-line `about` (what it is, its stack). Claude uses it to pick
    good topics. The fields below steer what you get quizzed on; `notes` is free text for anything else.
 4. `npm run check`, then commit and push to `main`.
@@ -48,7 +55,10 @@ Example of the optional fields:
 "repos": [{ "repo": "sam/api", "about": "Express API on Postgres", "paths": ["src/"], "ignore": ["migrations/"] }]
 ```
 
-Changes to these fields apply from the next daily quiz. `npm run check` tells you if a value is wrong.
+Changes to these fields apply from the next daily quiz. `npm run check-config` (also run first by `npm run check`)
+tells you if the file is not valid JSON (with the line, the column and the likely cause), if a field is unknown or
+in the wrong place, or if a value is wrong. JSON has no comments: a field whose name starts with `_` is free for
+your own notes (`"_note": "…"`).
 
 | Field in `learnings.config.json` | Meaning |
 |---|---|
@@ -65,9 +75,47 @@ Changes to these fields apply from the next daily quiz. `npm run check` tells yo
 | `topics.avoid` | Topics you don't want questions on |
 | `daily.modes` | One question per entry, so this sets both how many and which kinds: `topic`, `code`, `architecture`, `build`. Default `["topic", "code", "architecture"]` |
 | `daily.buildPerWeek` | On how many days a week an extra coding challenge is added (0 to 7, default 2) |
+| `daily.bookPerWeek` | On how many days a week an extra question on a book you are reading is added (0 to 7, default 3; only when `books` lists one) |
+| `books` | Optional. Books you are reading, quizzed only on the pages you have read: see "Books" below |
 | `notes` | Extra guidance for Claude |
 | `quizModel` | Model that writes the quiz (`claude-opus-5-5` by default) |
 | `quizBudgetUsd` | Spending cap for one day's quiz, in dollars (3 by default) |
+
+### Books
+
+You can also be quizzed on a book you are reading (a PDF you own), with or without repos. A question on it comes
+on `daily.bookPerWeek` days a week, about the pages you have read only:
+
+```json
+"books": [{
+  "slug": "ddia",
+  "title": "Designing Data-Intensive Applications",
+  "short": "DDIA",
+  "about": "Data systems: storage, replication, partitioning, transactions",
+  "file": "ddia.pdf",
+  "pageOffset": 22,
+  "readUpTo": 26,
+  "chapters": [{ "n": 1, "title": "Reliable, Scalable, and Maintainable Applications", "pages": [3, 26] }],
+  "focusChapters": [1]
+}]
+```
+
+| Field | Meaning |
+|---|---|
+| `slug`, `title`, `about` | A kebab-case id (quizzes cite pages as `book:<slug> p.12-14`), the title, a line on what it covers |
+| `short` | Optional. The name on tags and in "Mastery by project", 24 characters at most (`"DDIA"`). The title when absent |
+| `file` | The PDF, **relative to `sources/books/`** (so `"ddia.pdf"` for `sources/books/ddia.pdf`), or an absolute path. For running the quiz on your machine (`npm run daily`) |
+| `repo` + `path` | Instead of `file`: a PDF kept in a private GitHub repo, for the daily Action (`sources/` is never committed). `REPOS_TOKEN` must be able to read it. Don't put a book you bought in a public repo |
+| `pageOffset` | PDF page = printed page + `pageOffset` (front matter). Open the PDF at printed page 1 to find it |
+| `readUpTo` | The last printed page you have read. Raise it as you read: nothing after it is ever asked |
+| `chapters` | `[{ "n", "title", "pages": [first, last] }]`, in printed pages |
+| `focusChapters` | Optional. Chapters to come back to often (already read) |
+
+`npm run setup` can add one book (flags `--book-title`, `--book-short`, `--book-file`, `--book-page-offset`, `--book-read-up-to` and
+`--book-chapter "3-26 Title"`, repeated). Add more by hand.
+
+`node scripts/daily.mjs fetch` (run by `npm run daily` and the Action) says where it looked for each PDF, and a book
+whose PDF is missing is left out of the quiz.
 
 ## 2. Let GitHub Actions read your repos and call Claude
 
@@ -151,3 +199,7 @@ git merge upstream/main
 git checkout HEAD -- learnings.config.json wrangler.jsonc   # if they conflict, keep yours
 npm run check
 ```
+
+If the merge reports that upstream deleted `learnings.config.json` or `wrangler.jsonc` (the template now ships
+`.dist` models instead), keep yours: `git add -f learnings.config.json wrangler.jsonc`, then commit the merge.
+New fields show up in the `.dist` files: copy the ones you want into your own.

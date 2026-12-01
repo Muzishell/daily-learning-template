@@ -54,6 +54,12 @@ When the coach is set up (see "Claude grading" below), two things use Claude:
   weakest gap. After you answer, it gives a final grade. Once tried, the explanation joins the reviews like any
   question, so you explain it again from memory days later.
 
+Once a question is answered, **🤔 I don't get the answer** opens a new chat on claude.ai with the question, the code,
+your answer to each step next to the right one, the explanations and the lessons it relies on, and asks Claude to
+explain it in depth and then check you understood. It doesn't need the coach: your browser opens claude.ai under
+your own account, and nothing goes through the Worker. A prompt too long for a link is copied instead (paste it in
+the tab that opens), and **Copy the prompt** copies it for Claude Code or any other chat.
+
 Without the coach (local preview, or no API key yet), open answers are self-graded as before, and "Explain it back"
 shows the lesson's key points so you can grade yourself.
 
@@ -112,6 +118,11 @@ One JSON file per day in `public/quizzes/`, listed in `public/quizzes/index.json
   "sources": ["`apps/worker/src/index.ts:43-54`"]
 }
 ```
+
+A question on a book (see "Books" in SETUP.md) is a `topic` question whose `project` is the book's `short` name (else
+its title) and whose `sources` name the printed pages read: `"book:ddia p.12-14"`. A lesson on a concept from the
+book cites its pages the same way, with the book's name in `projects`. `npm run check` refuses a page after the
+book's `readUpTo`, in lessons and in the newest quiz.
 
 Any part can have a `hint` (string). It stays hidden behind a "Show hint" button, and a right answer given after
 using it counts as partly.

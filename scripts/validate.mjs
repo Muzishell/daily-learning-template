@@ -1,7 +1,7 @@
 // Checks every quiz file listed in public/quizzes/index.json. Run: node scripts/validate.mjs
 // Used before each commit, and by the daily generator so a malformed quiz never ships.
 import { readFileSync } from "node:fs";
-import { readConfig } from "./config.mjs";
+import { BOOK_SOURCE_RE, checkedConfigUrl, readConfig } from "./config.mjs";
 
 const dir = new URL("../public/quizzes/", import.meta.url);
 const read = (f) => JSON.parse(readFileSync(new URL(f, dir), "utf8"));
@@ -10,9 +10,22 @@ const fail = (where, msg) => errors.push(`${where}: ${msg}`);
 const MODES = new Set(["topic", "code", "architecture", "build"]);
 // The newest day must hold the mix of learnings.config.json ("daily.modes"). Older days were written under
 // whatever the config said then, so they are not held to today's mix.
-const { daily } = readConfig();
+const { daily, books } = readConfig(checkedConfigUrl());
 const TYPES = new Set(["choice", "open", "spot", "order", "fill", "challenge"]);
 const ids = new Set();
+
+/** A "book:<slug> p.<first>-<last>" source: well formed, and within what has been read. A lesson may outlive the book
+ * in the config (it stays on the site), so an unknown book is only an error for the newest quiz. */
+function bookSource(at, src, { lesson = false, newest = false } = {}) {
+  if (typeof src !== "string" || !src.startsWith("book:")) return;
+  const m = src.match(BOOK_SOURCE_RE);
+  if (!m) return fail(at, `book source "${src}" must look like "book:<slug> p.<first>-<last>"`);
+  if (!lesson && !newest) return;
+  const book = books.find((b) => b.slug === m[1]), last = Number(m[3] ?? m[2]);
+  if (last < Number(m[2])) fail(at, `book source "${src}": pages are backwards`);
+  else if (!book) { if (newest) fail(at, `book source "${src}": no book "${m[1]}" in learnings.config.json`); }
+  else if (last > book.readUpTo) fail(at, `book source "${src}": page ${last} is after readUpTo (${book.readUpTo})`);
+}
 
 // Concept lessons: public/concepts.json
 const conceptSlugs = new Set();
@@ -27,6 +40,7 @@ for (const c of lib.concepts ?? []) {
   if (!Array.isArray(c.sections) || !c.sections.length) fail(at, "sections must be a non-empty array");
   for (const sec of c.sections ?? []) if (!sec.heading || (!sec.body && !sec.code)) fail(at, "each section needs a heading and a body or code");
   if (c.checks) checkParts(`${at} checks`, c.checks);
+  for (const src of c.sources ?? []) bookSource(at, src, { lesson: true });
 }
 for (const c of lib.concepts ?? []) for (const r of c.related ?? []) if (!conceptSlugs.has(r)) fail(`concepts.json#${c.slug}`, `related concept ${r} does not exist`);
 
@@ -70,6 +84,9 @@ for (const day of index.days ?? []) {
       else checkParts(`${at} variant ${vi}`, v.parts);
     }
   }
+  // Book sources ("book:<slug> p.<first>-<last>"): well formed on every day; on the newest one, about a listed book
+  // and within what has been read (readUpTo moves on, so older days are not held to it).
+  for (const [qi, q] of (quiz.questions ?? []).entries()) for (const src of q.sources ?? []) bookSource(`${day.file}#${q.id ?? qi}`, src, { newest: day.date === newest });
   if (day.date === newest) {
     for (const m of new Set(daily.modes)) {
       const want = daily.modes.filter((x) => x === m).length, got = modes.filter((x) => x === m).length;

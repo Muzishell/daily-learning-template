@@ -30,7 +30,13 @@ a copy is set up and how the daily GitHub Action writes quizzes.
    `topics.avoid`, and per repo `paths` (prefer these) and `ignore` (never quiz on these). Write in the config's `language`. Prefer what changed recently (`git log --since`), then important topics not covered yet.
    Read the earlier quiz files first: never repeat a question; every few days re-ask, from a new angle,
    a topic from an earlier quiz.
+   Books (`books` in the config): on about `daily.bookPerWeek` days a week, one more `topic` question on a book,
+   only on pages up to its `readUpTo` (printed pages; PDF page = printed page + `pageOffset`). Its `project` is the
+   book's `short` name (else its title). A concept from the book gets a lesson like any other: the book's
+   explanation and examples from the pages read, then the owner's code where it shows up; the book's name goes in
+   its `projects`, its pages in `sources`.
 4. Quote real code with its exact file path and line numbers, read at the current `main`. Name the commit in `sources`.
+   For a book, name the printed pages instead: `"book:<slug> p.<first>-<last>"`, and quote it briefly.
 5. Every answer must be checkable against the code. If unsure, say so in the explanation rather than guessing.
 6. Content in the config's `language` (English by default). Ids: `<date>-t1`, `<date>-c1`, `<date>-a1`, `<date>-b1` (then `-t2`… when a mode repeats).
 7. `npm run check` must pass before committing (it also runs each challenge's solution against its tests). Commit message: `quiz: <date> <short title>`.
@@ -43,4 +49,6 @@ a copy is set up and how the daily GitHub Action writes quizzes.
 - No build step, no framework. The only third-party code is vendored in `public/vendor/` (CodeMirror 5). Colours come from the CSS tokens (light and dark).
 - Never add anything that serves the site without Access (no public mirror, no preview URLs).
 - Nothing personal in code: names, repos and Cloudflare ids go in `learnings.config.json` or `wrangler.jsonc`, so
-  `npm run setup` can turn a copy into someone else's site. `npm run check` tests that a fresh copy passes.
+  `npm run setup` can turn a copy into someone else's site. The template commits only the blank models
+  (`learnings.config.dist.json`, `wrangler.dist.jsonc`) and ignores the real files: a new config field goes in the
+  `.dist` model too. `npm run check` tests that a fresh copy passes.

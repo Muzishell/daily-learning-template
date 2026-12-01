@@ -3,10 +3,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "node scripts/validate.mjs && node scripts/check-challenges.mjs && node scripts/test-worker.mjs && node scripts/test-store.mjs && node scripts/test-config.mjs",
+    "check": "node scripts/check-config.mjs && node scripts/validate.mjs && node scripts/check-challenges.mjs && node scripts/test-worker.mjs && node scripts/test-store.mjs && node scripts/test-study.mjs && node scripts/test-config.mjs",
+    "check-config": "node scripts/check-config.mjs",
     "setup": "node scripts/setup.mjs",
     "dev": "wrangler dev",
-    "deploy": "npm run check && wrangler deploy"
+    "deploy": "npm run check && wrangler deploy",
+    "daily": "bash scripts/local-daily.sh"
   },
   "devDependencies": {
     "wrangler": "^4.0.0"

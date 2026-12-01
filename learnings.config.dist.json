@@ -14,7 +14,8 @@
       "code",
       "architecture"
     ],
-    "buildPerWeek": 2
+    "buildPerWeek": 2,
+    "bookPerWeek": 3
   },
   "repos": [
     {
@@ -22,6 +23,7 @@
       "about": "Replace with your repos: run npm run setup, or edit this file (see SETUP.md)."
     }
   ],
+  "books": [],
   "notes": "",
   "quizModel": "claude-opus-5-5",
   "quizBudgetUsd": 3

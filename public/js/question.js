@@ -5,6 +5,7 @@
 
 import { coach, explainBack, gradeAnswer } from "./coach.js";
 import { mountEditor, runTests } from "./editor.js";
+import { copyPrompt, sendToClaude, studyPrompt } from "./study.js";
 import * as store from "./store.js";
 import { el, inline, prose, seededOrder, plural } from "./util.js";
 
@@ -104,6 +105,7 @@ export function renderQuestion(q, opts = {}) {
       el("span", { class: "muted" }, ` Comes back on ${e.due}${g === "good" ? ` (box ${e.box}/5)` : ", to make it stick"}.`)));
     add(card, conceptLinks(q.concepts, g === "good" ? "Go further:" : "Dig deeper before it comes back:"));
     if (q.sources?.length) card.append(el("div", { class: "sources", html: `Sources: ${q.sources.map(inline).join(" · ")}` }));
+    card.append(studyActions(q, eq));
     if (opts.allowRetry !== false) {
       card.append(el("div", { class: "actions" }, el("button", {
         type: "button", class: "link",
@@ -112,6 +114,26 @@ export function renderQuestion(q, opts = {}) {
     }
   }
   return card;
+}
+
+/** "I don't get the answer": opens claude.ai with the question, your answers and the explanations (see study.js). */
+function studyActions(q, eq) {
+  const status = el("span", { class: "muted small", role: "status" });
+  const say = (text) => { status.textContent = text; };
+  return el("div", { class: "actions study" },
+    el("button", {
+      type: "button", class: "btn ghost small-btn", title: "Opens Claude with this question, your answer and the explanation, to go through it in depth",
+      onclick: async () => {
+        const { fits, copied } = await sendToClaude(studyPrompt(q, eq));
+        say(fits ? (copied ? "Opened in Claude (also copied)." : "Opened in Claude.")
+          : copied ? "Too long for a link: it's copied, paste it in the Claude tab." : "Too long for a link, and the clipboard is blocked: use “Copy the prompt”.");
+      },
+    }, "🤔 I don't get the answer"),
+    el("button", {
+      type: "button", class: "link small", title: "Copy the same prompt, for Claude Code or another chat",
+      onclick: async () => say(await copyPrompt(studyPrompt(q, eq)) ? "Copied." : "The browser blocked the clipboard."),
+    }, "Copy the prompt"),
+    status);
 }
 
 export function renderCode({ file, startLine = 1, highlight = [], source }, { onLineClick, lineClass } = {}) {
